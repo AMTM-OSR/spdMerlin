@@ -990,7 +990,6 @@ Interfaces_FromSettings()
 	SETTINGSFILE="/jffs/addons/custom_settings.txt"
 
 	local ifaceTagStr  interface_UP  ifaceLineIndx  interfaceLine
-	local doUpdateSavedBak=false
 	local excludedButUPstr=" #excluded#"
 	local excludedNotUPstr=" #excluded - interface not up#"
 
@@ -1035,7 +1034,7 @@ Interfaces_FromSettings()
 				fi
 			done < "$SCRIPT_INTERFACES"
 
-			_Set_All_InterfacesUser_Status_
+			# Apply WebUI selections without restoring the previous selections.
 
 			for IFACEname in $(echo "$SETTINGVALUE" | sed "s/,/ /g")
 			do
@@ -1069,12 +1068,11 @@ Interfaces_FromSettings()
 						sed -i "${ifaceLineIndx}s/$/ #excluded - interface not up#/" "$SCRIPT_INTERFACES_USER"
 					fi
 				fi
-				doUpdateSavedBak=true
 			done
 
 			awk 'NF' "$SCRIPT_INTERFACES_USER" > /tmp/spd-interfaces
 			mv -f /tmp/spd-interfaces "$SCRIPT_INTERFACES_USER"
-			"$doUpdateSavedBak" && Save_InterfacesUser_SAVEDBAK
+			Save_InterfacesUser_SAVEDBAK
 
 			Print_Output true "Merge of updated interfaces from WebUI completed successfully" "$PASS"
 		else
