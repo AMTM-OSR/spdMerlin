@@ -1845,7 +1845,16 @@ Generate_Interface_List()
 				fi
 			fi
 			sed -i 's/ *$//' "$SCRIPT_INTERFACES_USER"
-			Save_InterfacesUser_SAVEDBAK
+			# Preserve saved inclusion for VPN interfaces that are currently down.
+			if [ -s "$SCRIPT_INTERFACES_USER_SAVBAK" ]
+			then
+				awk 'NR==FNR {if (NF == 1) included[$1]=1; next}
+				     /#excluded - interface not up#/ && ($1 in included) {print $1; next}
+				     {print}' "$SCRIPT_INTERFACES_USER_SAVBAK" "$SCRIPT_INTERFACES_USER" > "${SCRIPT_INTERFACES_USER_SAVBAK}.$$.tmp" &&
+					mv -f "${SCRIPT_INTERFACES_USER_SAVBAK}.$$.tmp" "$SCRIPT_INTERFACES_USER_SAVBAK"
+			else
+				Save_InterfacesUser_SAVEDBAK
+			fi
 			echo
 		fi
 	done
