@@ -14,7 +14,7 @@
 ##     Forked from https://github.com/jackyaz/spdMerlin     ##
 ##                                                          ##
 ##############################################################
-# Last Modified: 2026-Aug-09
+# Last Modified: 2026-Dec-01
 #-------------------------------------------------------------
 
 ##############        Shellcheck directives      #############
@@ -38,8 +38,8 @@
 ### Start of script variables ###
 readonly SCRIPT_NAME="spdMerlin"
 readonly SCRIPT_NAME_LOWER="$(echo "$SCRIPT_NAME" | tr 'A-Z' 'a-z')"
-readonly SCRIPT_VERSION="v4.4.20"
-readonly SCRIPT_VERSTAG="26080922"
+readonly SCRIPT_VERSION="v4.4.21"
+readonly SCRIPT_VERSTAG="26120102"
 SCRIPT_BRANCH="develop"
 SCRIPT_REPO="https://raw.githubusercontent.com/AMTM-OSR/$SCRIPT_NAME/$SCRIPT_BRANCH"
 readonly SCRIPT_DIR="/jffs/addons/$SCRIPT_NAME_LOWER.d"
@@ -990,7 +990,6 @@ Interfaces_FromSettings()
 	SETTINGSFILE="/jffs/addons/custom_settings.txt"
 
 	local ifaceTagStr  interface_UP  ifaceLineIndx  interfaceLine
-	local doUpdateSavedBak=false
 	local excludedButUPstr=" #excluded#"
 	local excludedNotUPstr=" #excluded - interface not up#"
 
@@ -1035,7 +1034,7 @@ Interfaces_FromSettings()
 				fi
 			done < "$SCRIPT_INTERFACES"
 
-			_Set_All_InterfacesUser_Status_
+			# Apply WebUI selections without restoring the previous selections.
 
 			for IFACEname in $(echo "$SETTINGVALUE" | sed "s/,/ /g")
 			do
@@ -1069,12 +1068,20 @@ Interfaces_FromSettings()
 						sed -i "${ifaceLineIndx}s/$/ #excluded - interface not up#/" "$SCRIPT_INTERFACES_USER"
 					fi
 				fi
-				doUpdateSavedBak=true
 			done
 
 			awk 'NF' "$SCRIPT_INTERFACES_USER" > /tmp/spd-interfaces
 			mv -f /tmp/spd-interfaces "$SCRIPT_INTERFACES_USER"
-			"$doUpdateSavedBak" && Save_InterfacesUser_SAVEDBAK
+			# Preserve saved inclusion for VPN interfaces that are currently down.
+			if [ -s "$SCRIPT_INTERFACES_USER_SAVBAK" ]
+			then
+				awk 'NR==FNR {if (NF == 1) included[$1]=1; next}
+				     /#excluded - interface not up#/ && ($1 in included) {print $1; next}
+				     {print}' "$SCRIPT_INTERFACES_USER_SAVBAK" "$SCRIPT_INTERFACES_USER" > /tmp/spd-interfaces &&
+					mv -f /tmp/spd-interfaces "$SCRIPT_INTERFACES_USER_SAVBAK"
+			else
+				Save_InterfacesUser_SAVEDBAK
+			fi
 
 			Print_Output true "Merge of updated interfaces from WebUI completed successfully" "$PASS"
 		else
@@ -1838,7 +1845,16 @@ Generate_Interface_List()
 				fi
 			fi
 			sed -i 's/ *$//' "$SCRIPT_INTERFACES_USER"
-			Save_InterfacesUser_SAVEDBAK
+			# Preserve saved inclusion for VPN interfaces that are currently down.
+			if [ -s "$SCRIPT_INTERFACES_USER_SAVBAK" ]
+			then
+				awk 'NR==FNR {if (NF == 1) included[$1]=1; next}
+				     /#excluded - interface not up#/ && ($1 in included) {print $1; next}
+				     {print}' "$SCRIPT_INTERFACES_USER_SAVBAK" "$SCRIPT_INTERFACES_USER" > "${SCRIPT_INTERFACES_USER_SAVBAK}.$$.tmp" &&
+					mv -f "${SCRIPT_INTERFACES_USER_SAVBAK}.$$.tmp" "$SCRIPT_INTERFACES_USER_SAVBAK"
+			else
+				Save_InterfacesUser_SAVEDBAK
+			fi
 			echo
 		fi
 	done
