@@ -1072,7 +1072,16 @@ Interfaces_FromSettings()
 
 			awk 'NF' "$SCRIPT_INTERFACES_USER" > /tmp/spd-interfaces
 			mv -f /tmp/spd-interfaces "$SCRIPT_INTERFACES_USER"
-			Save_InterfacesUser_SAVEDBAK
+			# Preserve saved inclusion for VPN interfaces that are currently down.
+			if [ -s "$SCRIPT_INTERFACES_USER_SAVBAK" ]
+			then
+				awk 'NR==FNR {if (NF == 1) included[$1]=1; next}
+				     /#excluded - interface not up#/ && ($1 in included) {print $1; next}
+				     {print}' "$SCRIPT_INTERFACES_USER_SAVBAK" "$SCRIPT_INTERFACES_USER" > /tmp/spd-interfaces &&
+					mv -f /tmp/spd-interfaces "$SCRIPT_INTERFACES_USER_SAVBAK"
+			else
+				Save_InterfacesUser_SAVEDBAK
+			fi
 
 			Print_Output true "Merge of updated interfaces from WebUI completed successfully" "$PASS"
 		else
